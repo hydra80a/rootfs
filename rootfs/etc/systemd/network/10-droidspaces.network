@@ -1,0 +1,10 @@
+[Match]
+Name=eth* en* ds*
+
+[Network]
+DHCP=ipv4
+IPv6AcceptRA=yes
+
+[DHCPv4]
+UseDNS=yes
+UseDomains=yes

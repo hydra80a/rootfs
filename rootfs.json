@@ -1,0 +1,13 @@
+[
+  {
+    "name": "WinHub Gaming (Arch ARM)",
+    "author": "hydra80a",
+    "distro": "Arch Linux ARM",
+    "description": "WinHub gaming rootfs for DroidSpaces: Arch Linux ARM aarch64, Turnip KGSL Vulkan, Gamescope, Xwayland, GTK2/GStreamer compat, SysV IPC shims, and native ARM64 Steam installer.",
+    "architecture": "aarch64",
+    "download_url": "https://github.com/hydra80a/rootfs/releases/latest/download/winhub-droidspaces-aarch64.tar.xz",
+    "sha256": "PENDING_CI_BUILD",
+    "size_bytes": 0,
+    "build_date": "20261130"
+  }
+]
