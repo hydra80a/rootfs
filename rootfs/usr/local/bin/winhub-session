@@ -1,0 +1,84 @@
+#!/bin/bash
+# WinHub DroidSpaces session launcher
+# Usage:
+#   winhub-session steam [steam-url]   - Install (first run) and launch native arm64 Steam
+#   winhub-session desktop             - Launch lightweight desktop (pcmanfm + foot)
+#   winhub-session gamescope <cmd...>  - Run a command inside gamescope
+#   winhub-session run <cmd...>        - Run a command with WinHub env + SysV IPC shim
+#   winhub-session vkinfo              - Verify Turnip KGSL Vulkan driver
+set -euo pipefail
+
+mode="${1:-desktop}"
+shift || true
+
+export HOME="${HOME:-/home/winhub}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share" "$HOME/.config" "$HOME/.cache"
+chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
+
+# Use Turnip KGSL Vulkan driver by default
+if [ -z "${VK_DRIVER_FILES:-}" ] && [ -r /usr/share/vulkan/icd.d/freedreno_icd.json ]; then
+  export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/freedreno_icd.json
+  export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/freedreno_icd.json
+fi
+
+# Android kernels typically disable CONFIG_SYSVIPC; preload WinHub's SysV IPC shim
+SYSV_SHIM="/usr/local/lib/libblsysv-aarch64.so"
+if [ -r "$SYSV_SHIM" ]; then
+  case ":${LD_PRELOAD:-}:" in
+    *":$SYSV_SHIM:"*) ;;
+    *) export LD_PRELOAD="${SYSV_SHIM}${LD_PRELOAD:+:$LD_PRELOAD}" ;;
+  esac
+fi
+
+# Detect display backend (Wayland vs Termux-X11)
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+  if [ -S /tmp/.X11-unix/X0 ]; then
+    export DISPLAY=:0
+  fi
+fi
+
+WIDTH="${BL_WIDTH:-1280}"
+HEIGHT="${BL_HEIGHT:-720}"
+FPS="${BL_FPS:-60}"
+
+case "$mode" in
+  vkinfo)
+    exec vulkaninfo --summary
+    ;;
+  steam)
+    if [ ! -x "$HOME/.local/share/Steam/steam.sh" ] && command -v bannerlator-steam-install >/dev/null 2>&1; then
+      echo "[winhub-session] First run: installing native arm64 Steam client..."
+      bannerlator-steam-install
+    fi
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+      exec gamescope --backend wayland --expose-wayland -f -W "$WIDTH" -H "$HEIGHT" -w "$WIDTH" -h "$HEIGHT" -r "$FPS" -- \
+        "$HOME/.local/share/Steam/steam.sh" -gamepadui "$@"
+    else
+      exec gamescope --backend sdl -f -W "$WIDTH" -H "$HEIGHT" -w "$WIDTH" -h "$HEIGHT" -r "$FPS" -- \
+        "$HOME/.local/share/Steam/steam.sh" -gamepadui "$@"
+    fi
+    ;;
+  desktop)
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+      exec gamescope --backend wayland --expose-wayland -f -W "$WIDTH" -H "$HEIGHT" -w "$WIDTH" -h "$HEIGHT" -r "$FPS" -- \
+        pcmanfm
+    else
+      exec pcmanfm "$@"
+    fi
+    ;;
+  gamescope)
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+      exec gamescope --backend wayland --expose-wayland -f -W "$WIDTH" -H "$HEIGHT" -w "$WIDTH" -h "$HEIGHT" -r "$FPS" -- "$@"
+    else
+      exec gamescope --backend sdl -f -W "$WIDTH" -H "$HEIGHT" -w "$WIDTH" -h "$HEIGHT" -r "$FPS" -- "$@"
+    fi
+    ;;
+  run)
+    exec "$@"
+    ;;
+  *)
+    echo "Usage: winhub-session {steam|desktop|gamescope <cmd>|run <cmd>|vkinfo}" >&2
+    exit 1
+    ;;
+esac
